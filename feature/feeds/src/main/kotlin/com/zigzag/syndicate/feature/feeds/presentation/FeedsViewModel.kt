@@ -243,6 +243,14 @@ class FeedsViewModel @Inject constructor(
         dialog.value = FeedsDialogState(showAddFeed = true)
     }
 
+    /** Opens the add-feed flow for a URL shared into the app and previews it immediately. */
+    fun startAddFeed(url: String) {
+        errorMessage.value = null
+        val trimmed = url.trim()
+        dialog.value = FeedsDialogState(showAddFeed = true, feedUrlInput = trimmed)
+        if (trimmed.isNotEmpty()) previewFeed(trimmed)
+    }
+
     fun dismissAddFeedDialog() {
         errorMessage.value = null
         dialog.updateCopy {

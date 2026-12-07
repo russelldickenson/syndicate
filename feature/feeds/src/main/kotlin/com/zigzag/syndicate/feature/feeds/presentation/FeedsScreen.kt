@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +69,22 @@ fun FeedsRoute(
     onOpenDrawer: () -> Unit,
     showNavigationIcon: Boolean = true,
     openAddFeed: Boolean = false,
+    sharedUrl: String? = null,
 ) {
     val viewModel: FeedsViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(openAddFeed) {
-        if (openAddFeed) viewModel.showAddFeedDialog()
+    // Guard the one-shot share so a recomposition or configuration change does not
+    // re-run the preview and throw away the dialog the user is already looking at.
+    var handledSharedUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openAddFeed, sharedUrl) {
+        when {
+            sharedUrl != null && sharedUrl != handledSharedUrl -> {
+                handledSharedUrl = sharedUrl
+                viewModel.startAddFeed(sharedUrl)
+            }
+            openAddFeed && sharedUrl == null -> viewModel.showAddFeedDialog()
+        }
     }
 
     FeedsScreen(

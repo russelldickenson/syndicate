@@ -11,7 +11,11 @@ import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +57,11 @@ sealed interface AppDestination : NavKey {
     data object ArticlesFavourites : AppDestination
 
     @Serializable
-    data class Feeds(val openAddFeed: Boolean = false) : AppDestination
+    data class Feeds(
+        val openAddFeed: Boolean = false,
+        val sharedUrl: String? = null,
+        val shareRequestId: Long? = null,
+    ) : AppDestination
 
     @Serializable
     data object Settings : AppDestination
@@ -96,9 +104,47 @@ data class DrawerViewModelState(
     val feeds: List<Feed> = emptyList(),
 )
 
+/** A URL shared into the app, tagged with a request id so repeats are still handled. */
+data class SharedFeed(val url: String, val requestId: Long)
+
 @Composable
-fun AppNavigation() {
-    val backStack = rememberNavBackStack(AppDestination.ArticlesAll)
+fun AppNavigation(
+    pendingShare: SharedFeed? = null,
+    onShareHandled: () -> Unit = {},
+) {
+    val initialDestination = remember {
+        pendingShare
+            ?.let {
+                AppDestination.Feeds(
+                    openAddFeed = true,
+                    sharedUrl = it.url,
+                    shareRequestId = it.requestId,
+                )
+            }
+            ?: AppDestination.ArticlesAll
+    }
+    val backStack = rememberNavBackStack(initialDestination)
+    var handledShareId by rememberSaveable { mutableStateOf(pendingShare?.requestId) }
+
+    // A share that arrives while the app is already running must replace the stack
+    // so the add-feed flow is the only thing on screen. Cold-start shares are
+    // already the initial destination above.
+    LaunchedEffect(pendingShare) {
+        val share = pendingShare ?: return@LaunchedEffect
+        if (share.requestId != handledShareId) {
+            handledShareId = share.requestId
+            backStack.clear()
+            backStack.add(
+                AppDestination.Feeds(
+                    openAddFeed = true,
+                    sharedUrl = share.url,
+                    shareRequestId = share.requestId,
+                ),
+            )
+        }
+        onShareHandled()
+    }
+
     val drawerViewModel: DrawerViewModel = hiltViewModel()
     val appDrawerState by drawerViewModel.drawerState.collectAsStateWithLifecycle()
 
@@ -219,6 +265,7 @@ fun AppNavigation() {
 
                 showNavigationIcon = !wideLayout,
                 openAddFeed = key.openAddFeed,
+                sharedUrl = key.sharedUrl,
             )
         }
         entry<AppDestination.Reader> { key ->
