@@ -161,7 +161,7 @@ private fun AppDrawerContent(
 
             item(key = "settings_divider") {
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
             item(key = "manage_feeds") {
@@ -238,7 +238,7 @@ private fun DrawerRow(
         Row(
             // Indent only the leading content; the badge stays flush with the panel's right edge.
             modifier = Modifier
-                .padding(start = startPadding, top = 8.dp, end = 16.dp, bottom = 8.dp)
+                .padding(start = startPadding, top = 4.dp, end = 16.dp, bottom = 4.dp)
                 .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
